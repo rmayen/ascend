@@ -7,6 +7,7 @@ import {
 import { prisma } from "@/lib/db";
 import { formatGpa } from "@/lib/grades";
 import { formatCredits, formatPercent } from "@/lib/format";
+import { sanitizeWinAnsi } from "@/lib/pdfText";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ export async function GET() {
   ) => {
     const size = opts.size ?? 10;
     ensureRoom(size + 6);
-    page.drawText(s, {
+    page.drawText(sanitizeWinAnsi(s), {
       x: PAGE.margin + (opts.indent ?? 0),
       y,
       size,
