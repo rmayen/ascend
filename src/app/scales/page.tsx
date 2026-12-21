@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
-import { createScale, deleteScale, setDefaultScale, updateScale } from "@/lib/actions";
+import { deleteScale, setDefaultScale } from "@/lib/actions";
 import { DeleteButton } from "@/components/DeleteButton";
-import { ScaleEditor } from "@/components/ScaleEditor";
+import { ScaleForm } from "@/components/ScaleForm";
 
 export const dynamic = "force-dynamic";
 
@@ -56,40 +56,30 @@ export default async function ScalesPage() {
               </form>
             </div>
           </div>
-          <form action={updateScale}>
-            <input type="hidden" name="id" value={scale.id} />
-            <label className="mb-3 block text-sm sm:w-72">
-              <span className="mb-1 block text-xs text-ink-soft">Name</span>
-              <input name="name" defaultValue={scale.name} required className="field" />
-            </label>
-            <ScaleEditor
-              initial={scale.entries.map((e) => ({
-                letter: e.letter,
-                minPercent: e.minPercent,
-                gpaPoints: e.gpaPoints,
-              }))}
-            />
-          </form>
+          <ScaleForm
+            id={scale.id}
+            name={scale.name}
+            initial={scale.entries.map((e) => ({
+              letter: e.letter,
+              minPercent: e.minPercent,
+              gpaPoints: e.gpaPoints,
+            }))}
+          />
         </section>
       ))}
 
       <section className="card px-4 py-4" aria-label="Add a scale">
         <h2 className="pb-3 text-sm font-medium">Add a scale</h2>
-        <form action={createScale} className="space-y-3">
-          <label className="block text-sm sm:w-72">
-            <span className="mb-1 block text-xs text-ink-soft">Name</span>
-            <input name="name" required className="field" placeholder="Strict 7-point scale" />
-          </label>
-          <ScaleEditor
-            initial={[
-              { letter: "A", minPercent: 90, gpaPoints: 4 },
-              { letter: "B", minPercent: 80, gpaPoints: 3 },
-              { letter: "C", minPercent: 70, gpaPoints: 2 },
-              { letter: "D", minPercent: 60, gpaPoints: 1 },
-              { letter: "F", minPercent: 0, gpaPoints: 0 },
-            ]}
-          />
-        </form>
+        <ScaleForm
+          namePlaceholder="Strict 7-point scale"
+          initial={[
+            { letter: "A", minPercent: 90, gpaPoints: 4 },
+            { letter: "B", minPercent: 80, gpaPoints: 3 },
+            { letter: "C", minPercent: 70, gpaPoints: 2 },
+            { letter: "D", minPercent: 60, gpaPoints: 1 },
+            { letter: "F", minPercent: 0, gpaPoints: 0 },
+          ]}
+        />
       </section>
     </div>
   );

@@ -14,8 +14,15 @@ const name = z.string().trim().min(1).max(200);
 const optionalDate = z
   .string()
   .optional()
-  .transform((v) => (v ? new Date(v + "T12:00:00") : null));
-const requiredDate = z.string().min(1).transform((v) => new Date(v + "T12:00:00"));
+  .transform((v) => (v ? new Date(v + "T12:00:00") : null))
+  .refine((d) => d === null || !Number.isNaN(d.getTime()), {
+    message: "Invalid date",
+  });
+const requiredDate = z
+  .string()
+  .min(1)
+  .transform((v) => new Date(v + "T12:00:00"))
+  .refine((d) => !Number.isNaN(d.getTime()), { message: "Invalid date" });
 const nonNegative = z.coerce.number().min(0);
 const optionalScore = z
   .string()
@@ -42,6 +49,21 @@ function parse<T extends z.ZodTypeAny>(schema: T, formData: FormData): z.infer<T
   return result.data;
 }
 
+// Forms that show inline errors use actions with this result type via
+// useActionState; null means no error so far. On failure the submitted
+// values ride along so the form can restore them (React resets uncontrolled
+// fields after an action completes).
+export type ActionState = {
+  error: string;
+  values?: Record<string, string>;
+} | null;
+
+function firstIssue(error: z.ZodError): string {
+  const first = error.issues[0];
+  const path = first.path.join(".");
+  return path ? `${path}: ${first.message}` : first.message;
+}
+
 // ---------------------------------------------------------------------------
 // Semesters
 
@@ -51,22 +73,39 @@ const semesterSchema = z.object({
   endDate: requiredDate,
 });
 
-export async function createSemester(formData: FormData) {
-  const data = parse(semesterSchema, formData);
-  if (data.endDate < data.startDate) throw new Error("End date is before start date");
+export async function createSemester(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const values = fields(formData);
+  const result = semesterSchema.safeParse(values);
+  if (!result.success) return { error: firstIssue(result.error), values };
+  const data = result.data;
+  if (data.endDate < data.startDate) {
+    return { error: "End date is before start date", values };
+  }
   const semester = await prisma.semester.create({ data });
   revalidatePath("/", "layout");
   redirect(`/semesters/${semester.id}`);
 }
 
-export async function updateSemester(formData: FormData) {
-  const data = parse(semesterSchema.extend({ id }), formData);
-  if (data.endDate < data.startDate) throw new Error("End date is before start date");
+export async function updateSemester(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const values = fields(formData);
+  const result = semesterSchema.extend({ id }).safeParse(values);
+  if (!result.success) return { error: firstIssue(result.error), values };
+  const data = result.data;
+  if (data.endDate < data.startDate) {
+    return { error: "End date is before start date", values };
+  }
   await prisma.semester.update({
     where: { id: data.id },
     data: { name: data.name, startDate: data.startDate, endDate: data.endDate },
   });
   revalidatePath("/", "layout");
+  return null;
 }
 
 export async function deleteSemester(formData: FormData) {
@@ -240,24 +279,61 @@ const scaleSchema = z.object({
     ),
 });
 
-export async function createScale(formData: FormData) {
-  const data = parse(scaleSchema, formData);
-  await prisma.gradingScale.create({
-    data: { name: data.name, entries: { create: data.entries } },
-  });
-  revalidatePath("/scales");
+function isUniqueViolation(e: unknown): boolean {
+  return (
+    typeof e === "object" &&
+    e !== null &&
+    "code" in e &&
+    (e as { code?: string }).code === "P2002"
+  );
 }
 
-export async function updateScale(formData: FormData) {
-  const data = parse(scaleSchema.extend({ id }), formData);
-  await prisma.$transaction([
-    prisma.gradingScaleEntry.deleteMany({ where: { scaleId: data.id } }),
-    prisma.gradingScale.update({
-      where: { id: data.id },
+export async function createScale(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const values = fields(formData);
+  const result = scaleSchema.safeParse(values);
+  if (!result.success) return { error: firstIssue(result.error), values };
+  const data = result.data;
+  try {
+    await prisma.gradingScale.create({
       data: { name: data.name, entries: { create: data.entries } },
-    }),
-  ]);
+    });
+  } catch (e) {
+    if (isUniqueViolation(e)) {
+      return { error: "Each letter can appear only once", values };
+    }
+    throw e;
+  }
+  revalidatePath("/scales");
+  return null;
+}
+
+export async function updateScale(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const values = fields(formData);
+  const result = scaleSchema.extend({ id }).safeParse(values);
+  if (!result.success) return { error: firstIssue(result.error), values };
+  const data = result.data;
+  try {
+    await prisma.$transaction([
+      prisma.gradingScaleEntry.deleteMany({ where: { scaleId: data.id } }),
+      prisma.gradingScale.update({
+        where: { id: data.id },
+        data: { name: data.name, entries: { create: data.entries } },
+      }),
+    ]);
+  } catch (e) {
+    if (isUniqueViolation(e)) {
+      return { error: "Each letter can appear only once", values };
+    }
+    throw e;
+  }
   revalidatePath("/", "layout");
+  return null;
 }
 
 export async function deleteScale(formData: FormData) {

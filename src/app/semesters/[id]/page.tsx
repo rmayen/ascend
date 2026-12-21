@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { courseInclude, getDefaultScaleEntries, summarizeCourse, toGpaInput } from "@/lib/data";
 import { computeGpa, formatGpa } from "@/lib/grades";
-import { createCourse, deleteSemester, updateSemester } from "@/lib/actions";
+import { createCourse, deleteSemester } from "@/lib/actions";
+import { SemesterForm } from "@/components/SemesterForm";
 import { formatCredits, formatDate, formatPercent, toInputDate } from "@/lib/format";
 import { DeleteButton } from "@/components/DeleteButton";
 import { StatTile } from "@/components/StatTile";
@@ -47,37 +48,15 @@ export default async function SemesterPage({
           <summary className="btn btn-secondary cursor-pointer list-none">
             Edit semester
           </summary>
-          <div className="card absolute right-0 z-10 mt-2 w-80 space-y-3 px-4 py-4">
-            <form action={updateSemester} className="space-y-3">
-              <input type="hidden" name="id" value={semester.id} />
-              <label className="block text-sm">
-                <span className="mb-1 block text-xs text-ink-soft">Name</span>
-                <input name="name" defaultValue={semester.name} required className="field" />
-              </label>
-              <div className="flex gap-3">
-                <label className="block flex-1 text-sm">
-                  <span className="mb-1 block text-xs text-ink-soft">Start</span>
-                  <input
-                    name="startDate"
-                    type="date"
-                    required
-                    defaultValue={toInputDate(semester.startDate)}
-                    className="field"
-                  />
-                </label>
-                <label className="block flex-1 text-sm">
-                  <span className="mb-1 block text-xs text-ink-soft">End</span>
-                  <input
-                    name="endDate"
-                    type="date"
-                    required
-                    defaultValue={toInputDate(semester.endDate)}
-                    className="field"
-                  />
-                </label>
-              </div>
-              <button type="submit" className="btn btn-primary">Save</button>
-            </form>
+          <div className="card absolute right-0 z-10 mt-2 w-96 space-y-3 px-4 py-4">
+            <SemesterForm
+              id={semester.id}
+              defaults={{
+                name: semester.name,
+                startDate: toInputDate(semester.startDate),
+                endDate: toInputDate(semester.endDate),
+              }}
+            />
             <form action={deleteSemester}>
               <input type="hidden" name="id" value={semester.id} />
               <DeleteButton

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { getSemesterOverviews } from "@/lib/data";
-import { createSemester } from "@/lib/actions";
 import { formatGpa } from "@/lib/grades";
 import { formatDate } from "@/lib/format";
+import { SemesterForm } from "@/components/SemesterForm";
 
 export const dynamic = "force-dynamic";
 
@@ -61,23 +61,7 @@ export default async function SemestersPage() {
 
       <section className="card px-4 py-4" aria-label="Add a semester">
         <h2 className="pb-3 text-sm font-medium">Add a semester</h2>
-        <form action={createSemester} className="flex flex-wrap items-end gap-3">
-          <label className="block text-sm">
-            <span className="mb-1 block text-xs text-ink-soft">Name</span>
-            <input name="name" required className="field w-44" placeholder="Spring 2026" />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block text-xs text-ink-soft">Start</span>
-            <input name="startDate" type="date" required className="field w-40" />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block text-xs text-ink-soft">End</span>
-            <input name="endDate" type="date" required className="field w-40" />
-          </label>
-          <button type="submit" className="btn btn-primary">
-            Add semester
-          </button>
-        </form>
+        <SemesterForm />
       </section>
     </div>
   );
