@@ -30,7 +30,10 @@ assignments that count:
   kept, so a drop rule can never empty a category.
 - **Extra credit** adds earned points to the numerator without adding
   possible points to the denominator. A category and therefore a course can
-  exceed 100%; the engine does not cap it.
+  exceed 100%; the engine does not cap it. A category whose only graded work
+  is extra credit has no denominator, so its percent stays null until a
+  regular assignment is graded; bonus points cannot invent a percentage on
+  their own.
 
 ### Course grade
 
@@ -55,8 +58,11 @@ rounds up; the tests cover that boundary.
 
 ### Scales and GPA (`gpa.ts`)
 
-Scales are data: ordered cutoffs with GPA points, editable per course. GPA
-is quality points over GPA credits. Specifics:
+Scales are data: ordered cutoffs with GPA points, editable per course. Every
+scale saved through the app must include a 0% floor row (the editor and the
+server action both enforce it), and `letterFor` returns null for a
+percentage below every cutoff rather than guessing the scale's lowest
+letter. GPA is quality points over GPA credits. Specifics:
 
 - A recorded final letter always beats a computed one. In-progress GPA is
   labeled an estimate everywhere it appears.
@@ -77,6 +83,20 @@ extra credit" rather than clamped, because the raw number is informative.
 If the final category already has scores, the calculator ignores them and
 says so, answering for the category as a whole.
 
+## Input errors and exports
+
+Semester and grading scale forms return validation failures as action state
+(`useActionState`), so messages appear inline and the submitted values are
+restored instead of a 500 page; a route-level error boundary catches
+anything else. The scale editor also validates client-side (floor row,
+unique letters) and the database backs it up with a unique constraint per
+scale and letter. CSV export quotes per RFC 4180 and prefixes
+formula-looking cells (leading `=`, `+`, `-`, `@`, tab) with a quote so a
+hostile assignment name cannot execute in a spreadsheet. PDF export
+sanitizes text to WinAnsi (diacritics stripped where possible, `?`
+otherwise) because pdf-lib's standard fonts cannot encode anything else; the
+export always succeeds even if a name is entirely non-Latin.
+
 ## Concurrency and consistency
 
 Single user, single process. The only multi-statement writes (scale replace,
@@ -86,7 +106,7 @@ stored, so there is no cache invalidation problem beyond Next.js
 
 ## Testing strategy
 
-The engine is pure, so the 55 Vitest tests run with no database and finish
+The engine is pure, so the 62 Vitest tests run with no database and finish
 in under a second. They pin every rule above, including the unpleasant ones:
 drop-by-ratio versus drop-by-points, ungraded extra credit under `ZERO`,
 weight renormalization, float noise at rounding boundaries, unknown letters,
