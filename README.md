@@ -36,7 +36,7 @@ Requirements: Node 22+, Docker.
 
 ```sh
 cp .env.example .env
-docker compose up -d        # PostgreSQL on port 5435
+docker compose up -d        # PostgreSQL on port 5435 (or: docker-compose up -d)
 npm install
 npx prisma migrate dev      # create the schema
 npm run db:seed             # optional: fictional demo data
