@@ -1,103 +1,229 @@
-import Image from "next/image";
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import {
+  getCumulativeOverview,
+  getRequirementProgress,
+  getSemesterOverviews,
+} from "@/lib/data";
+import { formatGpa } from "@/lib/grades";
+import { formatCredits, formatDate, formatPercent } from "@/lib/format";
+import { StatTile } from "@/components/StatTile";
+import { ProgressBar } from "@/components/ProgressBar";
+import { GpaTrendChart } from "@/components/GpaTrendChart";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  const overviews = await getSemesterOverviews();
+  const [cumulative, requirements, upcoming] = await Promise.all([
+    getCumulativeOverview(overviews),
+    getRequirementProgress(),
+    prisma.assignment.findMany({
+      where: { pointsEarned: null, isExcused: false, dueDate: { gte: new Date() } },
+      orderBy: { dueDate: "asc" },
+      take: 6,
+      include: { category: { include: { course: true } } },
+    }),
+  ]);
+
+  const chronological = [...overviews].sort(
+    (a, b) => a.startDate.getTime() - b.startDate.getTime()
+  );
+
+  // Cumulative GPA after each semester, in order.
+  const trend = chronological.map((s, i) => {
+    let qualityPoints = 0;
+    let gpaCredits = 0;
+    for (const sem of chronological.slice(0, i + 1)) {
+      qualityPoints += sem.gpa.qualityPoints;
+      gpaCredits += sem.gpa.gpaCredits;
+    }
+    return {
+      semester: s.name,
+      gpa: s.gpa.gpa,
+      cumulative: gpaCredits > 0 ? qualityPoints / gpaCredits : null,
+    };
+  });
+
+  const requiredTotal = requirements.reduce((sum, r) => sum + r.requiredCredits, 0);
+  const appliedTotal = requirements.reduce(
+    (sum, r) => sum + Math.min(r.appliedCredits, r.requiredCredits),
+    0
+  );
+  const inProgress = overviews
+    .flatMap((s) => s.summaries)
+    .filter((c) => !c.course.finalLetter && c.grade.percent !== null);
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
+          <p className="text-sm text-ink-soft">
+            Where your degree stands right now.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <a href="/api/export/csv" className="btn btn-secondary" download>
+            Export CSV
           </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
+          <a href="/api/export/pdf" className="btn btn-secondary" download>
+            Export PDF
           </a>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      </header>
+
+      <section
+        aria-label="Summary"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+      >
+        <StatTile
+          label="Cumulative GPA"
+          value={formatGpa(cumulative.cumulative.gpa)}
+          detail={cumulative.gpaIsEstimate ? "Includes in-progress estimates" : "Recorded grades only"}
+        />
+        <StatTile
+          label="Credits earned"
+          value={formatCredits(cumulative.cumulative.earnedCredits)}
+          detail={`${formatCredits(cumulative.transferCreditTotal)} from transfer`}
+        />
+        <StatTile
+          label="Degree progress"
+          value={
+            requiredTotal > 0
+              ? `${Math.round((100 * appliedTotal) / requiredTotal)}%`
+              : "—"
+          }
+          detail={
+            requiredTotal > 0
+              ? `${formatCredits(appliedTotal)} of ${formatCredits(requiredTotal)} required credits`
+              : "No requirements configured"
+          }
+        />
+        <StatTile
+          label="Courses in progress"
+          value={String(inProgress.length)}
+          detail="With graded work this term"
+        />
+      </section>
+
+      <section className="card px-4 py-4" aria-label="GPA trend">
+        <h2 className="pb-2 text-sm font-medium">GPA by semester</h2>
+        {trend.filter((t) => t.gpa !== null).length >= 2 ? (
+          <GpaTrendChart data={trend} />
+        ) : (
+          <p className="text-sm text-ink-soft">
+            The trend chart appears once two semesters have grades. See the{" "}
+            <Link href="/gpa" className="text-accent underline">
+              GPA page
+            </Link>{" "}
+            for the numbers.
+          </p>
+        )}
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="card px-4 py-4" aria-label="Degree requirements">
+          <div className="flex items-baseline justify-between pb-3">
+            <h2 className="text-sm font-medium">Degree requirements</h2>
+            <Link href="/degree" className="text-xs text-accent underline">
+              Manage
+            </Link>
+          </div>
+          {requirements.length === 0 ? (
+            <p className="text-sm text-ink-soft">
+              No requirements configured yet.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {requirements.map((r) => (
+                <li key={r.id}>
+                  <div className="flex items-baseline justify-between pb-1 text-sm">
+                    <span>{r.name}</span>
+                    <span className="text-xs text-ink-soft">
+                      {formatCredits(Math.min(r.appliedCredits, r.requiredCredits))} /{" "}
+                      {formatCredits(r.requiredCredits)} cr
+                    </span>
+                  </div>
+                  <ProgressBar
+                    value={r.appliedCredits}
+                    max={r.requiredCredits}
+                    label={`${r.name} progress`}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="card px-4 py-4" aria-label="Upcoming deadlines">
+          <div className="flex items-baseline justify-between pb-3">
+            <h2 className="text-sm font-medium">Upcoming deadlines</h2>
+            <Link href="/calendar" className="text-xs text-accent underline">
+              Calendar
+            </Link>
+          </div>
+          {upcoming.length === 0 ? (
+            <p className="text-sm text-ink-soft">Nothing due. Enjoy it.</p>
+          ) : (
+            <ul className="space-y-2">
+              {upcoming.map((a) => (
+                <li key={a.id} className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0 truncate">
+                    <Link
+                      href={`/courses/${a.category.course.id}`}
+                      className="hover:text-accent"
+                    >
+                      {a.name}
+                    </Link>{" "}
+                    <span className="text-xs text-ink-soft">
+                      {a.category.course.code}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-ink-soft">
+                    {a.dueDate ? formatDate(a.dueDate) : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <section className="card px-4 py-4" aria-label="Current courses">
+        <h2 className="pb-3 text-sm font-medium">This term</h2>
+        {inProgress.length === 0 ? (
+          <p className="text-sm text-ink-soft">
+            No in-progress courses with grades yet.
+          </p>
+        ) : (
+          <table className="table-base">
+            <thead>
+              <tr>
+                <th scope="col">Course</th>
+                <th scope="col">Credits</th>
+                <th scope="col">Current grade</th>
+                <th scope="col">Letter</th>
+              </tr>
+            </thead>
+            <tbody>
+              {inProgress.map((c) => (
+                <tr key={c.course.id}>
+                  <td>
+                    <Link href={`/courses/${c.course.id}`} className="hover:text-accent">
+                      <span className="font-medium">{c.course.code}</span>{" "}
+                      {c.course.name}
+                    </Link>
+                  </td>
+                  <td>{formatCredits(c.course.credits)}</td>
+                  <td>{formatPercent(c.grade.percent)}</td>
+                  <td>{c.computedLetter ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
     </div>
   );
 }
