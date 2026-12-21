@@ -11,4 +11,14 @@ describe("toCsv", () => {
       '"say ""hi""","a,b","two\nlines"'
     );
   });
+
+  it("neutralizes cells that would be read as formulas", () => {
+    expect(toCsv([["=SUM(A1:A9)", "+1", "-1", "@cmd", "\tx"]])).toBe(
+      "'=SUM(A1:A9),'+1,'-1,'@cmd,'\tx"
+    );
+  });
+
+  it("does not touch negative numbers passed as numbers", () => {
+    expect(toCsv([[-5, "ok"]])).toBe("-5,ok");
+  });
 });
