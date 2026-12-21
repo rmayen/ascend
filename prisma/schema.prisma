@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// How a course maps a numeric percentage to a letter grade.
+// Entries are ordered by minPercent descending at query time.
+model GradingScale {
+  id        String            @id @default(cuid())
+  name      String
+  isDefault Boolean           @default(false)
+  entries   GradingScaleEntry[]
+  courses   Course[]
+  createdAt DateTime          @default(now())
+}
+
+model GradingScaleEntry {
+  id         String       @id @default(cuid())
+  scaleId    String
+  scale      GradingScale @relation(fields: [scaleId], references: [id], onDelete: Cascade)
+  letter     String
+  minPercent Float // inclusive lower bound, 0-100
+  gpaPoints  Float
+
+  @@unique([scaleId, letter])
+}
+
+model Semester {
+  id        String   @id @default(cuid())
+  name      String // e.g. "Fall 2025"
+  startDate DateTime
+  endDate   DateTime
+  courses   Course[]
+  createdAt DateTime @default(now())
+}
+
+// Rounding applied to the course percentage before letter lookup.
+enum RoundingRule {
+  NONE
+  HALF_UP_WHOLE // 89.5 -> 90
+  HALF_UP_TENTH // 89.44 -> 89.4
+}
+
+// How ungraded (missing) assignments are treated in the running grade.
+enum MissingPolicy {
+  EXCLUDED // ungraded work is ignored until a score exists
+  ZERO // ungraded work counts as zero
+}
+
+model Course {
+  id             String        @id @default(cuid())
+  semesterId     String
+  semester       Semester      @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  code           String // e.g. "CMSC 341"
+  name           String
+  credits        Float
+  gradingScaleId String?
+  gradingScale   GradingScale? @relation(fields: [gradingScaleId], references: [id], onDelete: SetNull)
+  rounding       RoundingRule  @default(NONE)
+  missingPolicy  MissingPolicy @default(EXCLUDED)
+  countsTowardGpa Boolean      @default(true) // false for pass/fail or audited courses
+  finalLetter    String? // official recorded grade; overrides the computed one for GPA
+  requirementId  String?
+  requirement    DegreeRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  categories     Category[]
+  createdAt      DateTime      @default(now())
+}
+
+model Category {
+  id          String       @id @default(cuid())
+  courseId    String
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  name        String // e.g. "Homework", "Final Exam"
+  weight      Float // percent of course grade, 0-100
+  dropLowest  Int          @default(0) // drop the n lowest-percentage graded assignments
+  isFinalExam Boolean      @default(false) // used by the final exam requirement calculator
+  assignments Assignment[]
+  createdAt   DateTime     @default(now())
+}
+
+model Assignment {
+  id             String    @id @default(cuid())
+  categoryId     String
+  category       Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name           String
+  dueDate        DateTime?
+  pointsEarned   Float? // null = not graded yet
+  pointsPossible Float
+  isExtraCredit  Boolean   @default(false) // adds to earned points without adding to possible points
+  isExcused      Boolean   @default(false) // removed from the calculation entirely
+  createdAt      DateTime  @default(now())
+}
+
+// Credits earned elsewhere. By default they add credits but not GPA points,
+// matching the common transfer policy; gpaPoints can be set if an institution
+// does count them.
+model TransferCredit {
+  id            String   @id @default(cuid())
+  institution   String
+  courseCode    String
+  title         String
+  credits       Float
+  equivalentTo  String? // local course code it transfers as
+  countsTowardGpa Boolean @default(false)
+  gpaPoints     Float? // only used when countsTowardGpa is true
+  requirementId String?
+  requirement   DegreeRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+}
+
+model DegreeRequirement {
+  id              String           @id @default(cuid())
+  name            String // e.g. "CS core", "Upper-level electives"
+  description     String?
+  requiredCredits Float
+  sortOrder       Int              @default(0)
+  courses         Course[]
+  transferCredits TransferCredit[]
+  createdAt       DateTime         @default(now())
+}

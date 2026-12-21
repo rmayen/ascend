@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ascend-postgres
+    environment:
+      POSTGRES_USER: ascend
+      POSTGRES_PASSWORD: ascend_dev_password
+      POSTGRES_DB: ascend
+    ports:
+      - "5435:5432"
+    volumes:
+      - ascend-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ascend -d ascend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  ascend-pgdata:
