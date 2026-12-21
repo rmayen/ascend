@@ -224,7 +224,20 @@ const scaleSchema = z.object({
         return z.NEVER;
       }
     })
-    .pipe(z.array(scaleEntryRow).min(1)),
+    .pipe(
+      z
+        .array(scaleEntryRow)
+        .min(1)
+        .refine((entries) => entries.some((e) => e.minPercent === 0), {
+          message: "A scale needs a floor row with minimum percent 0",
+        })
+        .refine(
+          (entries) =>
+            new Set(entries.map((e) => e.letter.toUpperCase())).size ===
+            entries.length,
+          { message: "Each letter can appear only once" }
+        )
+    ),
 });
 
 export async function createScale(formData: FormData) {

@@ -26,19 +26,20 @@ export function sortScale(entries: ScaleEntry[]): ScaleEntry[] {
 
 /**
  * Map a (already rounded) percentage to a scale entry. Returns the entry with
- * the highest minPercent that the percentage meets, or the lowest entry when
- * the percentage is below every cutoff.
+ * the highest minPercent that the percentage meets, or null when the
+ * percentage is below every cutoff. Scales saved through the app always
+ * include a 0% floor row, so null only appears for scales missing a floor;
+ * guessing a letter in that case would assign the scale's lowest letter to a
+ * grade it was never defined for.
  */
 export function letterFor(
   percent: number,
   entries: ScaleEntry[]
 ): ScaleEntry | null {
-  if (entries.length === 0) return null;
-  const sorted = sortScale(entries);
-  for (const entry of sorted) {
+  for (const entry of sortScale(entries)) {
     if (percent >= entry.minPercent) return entry;
   }
-  return sorted[sorted.length - 1];
+  return null;
 }
 
 /** Convenience: round, then look up the letter. */

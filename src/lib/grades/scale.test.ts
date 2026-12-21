@@ -38,10 +38,18 @@ describe("letterFor", () => {
     expect(letterFor(80, DEFAULT_SCALE)?.letter).toBe("B");
   });
 
-  it("falls back to the lowest entry below every cutoff", () => {
+  it("returns null below every cutoff instead of guessing a letter", () => {
     const scale = [
       { letter: "A", minPercent: 90, gpaPoints: 4 },
-      { letter: "F", minPercent: 50, gpaPoints: 0 },
+      { letter: "B", minPercent: 80, gpaPoints: 3 },
+    ];
+    expect(letterFor(10, scale)).toBeNull();
+  });
+
+  it("uses the floor entry when one exists", () => {
+    const scale = [
+      { letter: "A", minPercent: 90, gpaPoints: 4 },
+      { letter: "F", minPercent: 0, gpaPoints: 0 },
     ];
     expect(letterFor(10, scale)?.letter).toBe("F");
   });

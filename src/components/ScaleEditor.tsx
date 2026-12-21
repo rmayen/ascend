@@ -21,7 +21,19 @@ export function ScaleEditor({ initial }: { initial: ScaleRow[] }) {
     setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   const sorted = [...rows].sort((a, b) => b.minPercent - a.minPercent);
-  const valid = rows.every((r) => r.letter.trim().length > 0);
+  const problems: string[] = [];
+  if (rows.some((r) => r.letter.trim().length === 0)) {
+    problems.push("Every row needs a letter.");
+  }
+  if (!rows.some((r) => r.minPercent === 0)) {
+    problems.push("Add a floor row with minimum percent 0 (usually F).");
+  }
+  if (
+    new Set(rows.map((r) => r.letter.trim().toUpperCase())).size < rows.length
+  ) {
+    problems.push("Each letter can appear only once.");
+  }
+  const valid = problems.length === 0;
 
   return (
     <div className="space-y-2">
@@ -100,6 +112,13 @@ export function ScaleEditor({ initial }: { initial: ScaleRow[] }) {
           Save scale
         </button>
       </div>
+      {problems.length > 0 ? (
+        <ul className="space-y-0.5 text-xs text-critical" role="alert">
+          {problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
