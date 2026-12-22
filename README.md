@@ -8,6 +8,13 @@ be harder than any one spreadsheet could handle.
 
 ![Dashboard](docs/dashboard.jpg)
 
+## Stack
+
+- Next.js 15 (App Router), React 19, TypeScript
+- Prisma 6 with PostgreSQL 16 (Docker Compose for the database)
+- Tailwind CSS 4
+- Vitest for the test suite, pdf-lib for the PDF export
+
 ## What it does
 
 - Semesters and courses with per-course grading settings: category weights,
@@ -52,7 +59,7 @@ grade in it is invented.
 npm test
 ```
 
-The test suite covers the grade engine: weighted grades, drop-lowest,
+The suite is 62 tests. It covers the grade engine: weighted grades, drop-lowest,
 extra credit, missing-grade policies, rounding and letter lookup, the final
 exam solver, what-if projections, and GPA math including transfer credit.
 The engine is plain TypeScript with no database dependency, which is what
